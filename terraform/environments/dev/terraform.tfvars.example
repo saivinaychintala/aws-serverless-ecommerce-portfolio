@@ -1,0 +1,3 @@
+region            = "ap-south-1"
+project_name      = "serverless-ecommerce-portfolio"
+github_repository = "saivinaychintala/aws-serverless-ecommerce-portfolio"

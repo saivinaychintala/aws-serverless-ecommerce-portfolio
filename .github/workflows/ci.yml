@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: Validate Terraform roots without backend access
+        shell: bash
+        run: |
+          for directory in terraform/account-baseline terraform/bootstrap terraform/environments/dev; do
+            terraform -chdir="$directory" init -backend=false -input=false
+            terraform -chdir="$directory" fmt -check -recursive
+            terraform -chdir="$directory" validate
+          done
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.66.0
+      - name: Lint Terraform
+        run: tflint --recursive --no-color
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Checkov
+        run: python -m pip install --disable-pip-version-check checkov==3.4.11
+      - name: Scan Terraform security posture
+        run: checkov --directory terraform --framework terraform --compact --quiet

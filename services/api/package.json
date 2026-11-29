@@ -1,0 +1,19 @@
+{
+  "name": "@portfolio/ecommerce-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.js",
+    "seed:dev": "node scripts/seed-catalog.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.800.0",
+    "@aws-sdk/client-eventbridge": "^3.800.0",
+    "@aws-sdk/lib-dynamodb": "^3.800.0",
+    "@aws-sdk/util-dynamodb": "^3.800.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

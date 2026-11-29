@@ -1,0 +1,53 @@
+name: Deploy dev application
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.AWS_BILLABLE_DEPLOYMENT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      SITE_BUCKET_NAME: ${{ vars.SITE_BUCKET_NAME }}
+      CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+      COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+      COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: npm ci
+      - run: npm run build --workspace services/api
+      - name: Package and update existing Lambda functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in products cart orders outbox-relay fulfillment; do
+            zip -j "services/api/dist/${name}.zip" "services/api/dist/${name}.mjs"
+            aws lambda update-function-code \
+              --function-name "serverless-ecommerce-portfolio-dev-${name}" \
+              --zip-file "fileb://services/api/dist/${name}.zip" \
+              --region "$AWS_REGION" >/dev/null
+          done
+      - name: Build and publish frontend assets
+        env:
+          VITE_API_BASE_URL: /api
+          VITE_AWS_REGION: ${{ env.AWS_REGION }}
+          VITE_COGNITO_USER_POOL_ID: ${{ env.COGNITO_USER_POOL_ID }}
+          VITE_COGNITO_CLIENT_ID: ${{ env.COGNITO_CLIENT_ID }}
+        run: |
+          npm run build --workspace frontend
+          aws s3 sync frontend/dist/ "s3://${SITE_BUCKET_NAME}/" --delete --region "$AWS_REGION"
+          aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths '/*' >/dev/null
