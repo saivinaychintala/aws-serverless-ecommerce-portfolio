@@ -37,7 +37,7 @@ jobs:
             terraform -chdir="$directory" fmt -check -recursive
             terraform -chdir="$directory" validate
           done
-      - uses: terraform-linters/setup-tflint@v4
+      - uses: terraform-linters/setup-tflint@v6
         with:
           tflint_version: v0.66.0
       - name: Lint Terraform
